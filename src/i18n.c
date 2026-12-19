@@ -1,7 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifndef GDI
 #include <sys/utsname.h>
+#endif
 
 #include "i18n.h"
 #include "log.h"
@@ -228,38 +231,39 @@ static const char *get_linux_distro_name(void) {
   return distro;
 }
 
+#ifndef GDI
 static const char *get_bsd_distro_name(void) {
-  static char distro[256];
-  if (distro[0] != 0) {
+    static char distro[256];
+    if (distro[0] != 0) {
+        return distro;
+    }
+
+    struct utsname info;
+    if (uname(&info) != 0) {
+        strcpy(distro, "*BSD");
+        return distro;
+    }
+
+    char release[128];
+    strncpy(release, info.release, sizeof(release) - 1);
+    release[sizeof(release) - 1] = 0;
+
+    char *dash = strchr(release, '-');
+    if (dash != NULL) {
+        *dash = 0;
+    }
+
+    if (release[0] != 0) {
+        snprintf(distro, sizeof(distro), "%s %s", info.sysname, release);
+    } else {
+        strncpy(distro, info.sysname, sizeof(distro) - 1);
+        distro[sizeof(distro) - 1] = 0;
+    }
+
+    compact_distro_name(distro);
     return distro;
-  }
-
-  struct utsname info;
-  if (uname(&info) != 0) {
-    strcpy(distro, "*BSD");
-    return distro;
-  }
-
-  char release[128];
-  strncpy(release, info.release, sizeof(release) - 1);
-  release[sizeof(release) - 1] = 0;
-
-  // Keep a compact version string, e.g. 14.1 from 14.1-RELEASE-p4
-  char *dash = strchr(release, '-');
-  if (dash != NULL) {
-    *dash = 0;
-  }
-
-  if (release[0] != 0) {
-    snprintf(distro, sizeof(distro), "%s %s", info.sysname, release);
-  } else {
-    strncpy(distro, info.sysname, sizeof(distro) - 1);
-    distro[sizeof(distro) - 1] = 0;
-  }
-
-  compact_distro_name(distro);
-  return distro;
 }
+#endif
 
 bool match_lang_code(const char *lang_code, const char *lang) {
   int i = 0;
@@ -434,8 +438,10 @@ void i18n_set_info(const char *const preset) {
   const char *preset_text = presets[preset_id].text;
   if (match_str("linux", presets[preset_id].name)) {
     preset_text = get_linux_distro_name();
+#ifndef GDI
   } else if (match_str("bsd", presets[preset_id].name)) {
     preset_text = get_bsd_distro_name();
+#endif
   }
 
   if (match_str(MS_DISS_PRESET_NAME, preset)) {

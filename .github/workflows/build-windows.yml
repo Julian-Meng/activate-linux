@@ -29,10 +29,10 @@ jobs:
         shell: msys2 {0}
         run: |
           export backends=gdi
-          make
+          make LDFLAGS="-lgdi32 -mwindows"
 
       - name: Upload executable
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: activate-linux-windows
           path: |
